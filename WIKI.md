@@ -345,7 +345,7 @@ The handlers themselves are deliberately dumb: validate input → enforce the ra
 
 ### 7.3 The AI brain: `nemotron.js`
 
-> The filename is historical. It currently calls **`google/gemma-4-31b-it`** through `https://integrate.api.nvidia.com/v1/chat/completions` (an OpenAI-compatible endpoint) — and falls back to **`mistralai/mistral-nemotron`**, then **`meta/llama-3.2-11b-vision-instruct`**. See *Model selection* below: two earlier choices were retired out from under this app.
+> The filename is historical. It currently calls **`qwen/qwen4-35b-a3b`** through `https://integrate.api.nvidia.com/v1/chat/completions` (an OpenAI-compatible endpoint) — and falls back to **`z-ai/glm-5.3-flash`**. See *Model selection* below: two earlier choices were retired out from under this app.
 
 `interactWithNemotronStream(userMessage, personaName, username, onDelta)`:
 
@@ -388,7 +388,8 @@ Free-tier model IDs on NIM **retire without warning**, and a retired model is no
   2. it streams **many small chunks** — some models buffer the entire answer and emit one chunk, which defeats the progressive reveal;
   3. it writes **no reasoning preamble** ("Here's a thinking process: …") into the content — several newer nemotron models do, ruining the voice;
   4. it honours the `---REPLY---` / `---MEMORIES---` contract.
-- Empirical note from measuring candidates: `mistralai/mistral-nemotron` and `google/gemma-4-31b-it` were fully compliant (3/3 marker checks, 0.2–2.2 s to first token, 20–108 chunks), while `nvidia/llama-3.1-nemotron-70b-instruct` and `nvidia/llama3-chatqa-1.5-70b` are dead. Free-tier latency is also variable — the same prompt measured 3.5 s once and 15.6 s another time, which is exactly why the delivery guarantee in §7.4 matters.
+- 2026-12-19: the whole previous chain (`google/gemma-4-31b-it`, `mistralai/mistral-nemotron`, `meta/llama-3.2-11b-vision-instruct`) returned **410 Gone**. Replacements measured: `qwen/qwen4-35b-a3b` 3/3 markers, 0.5–1.7 s first token, 52–68 chunks; `z-ai/glm-5.3-flash` 3/3, 1.6–5.8 s, 26–60 chunks. `nvidia/nemotron-3.5-lightning-30b-a3b` streamed no content; `minimax-m3.1-flash`, `kimi-k3.1-pro`, `inkling-2-small`, `nemotron-3.5-bolt-e4b` timed out at 25 s; `gemma-3-*` 404 despite being listed.
+- Earlier empirical note from measuring candidates: `mistralai/mistral-nemotron` and `google/gemma-4-31b-it` were fully compliant (3/3 marker checks, 0.2–2.2 s to first token, 20–108 chunks), while `nvidia/llama-3.1-nemotron-70b-instruct` and `nvidia/llama3-chatqa-1.5-70b` are dead. Free-tier latency is also variable — the same prompt measured 3.5 s once and 15.6 s another time, which is exactly why the delivery guarantee in §7.4 matters.
 
 > 💡 Learning point: **never depend on a single third-party model ID.** Pin your *contract* (markers, persona, budget), not the vendor's catalogue, and make "no answer" a normal, tested code path.
 

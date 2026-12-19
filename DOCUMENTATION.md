@@ -133,9 +133,8 @@ The primary intelligence is a **chain of models** called through the NIM API (Op
 
 | Order | Model | Role |
 |---|---|---|
-| 1 | `google/gemma-4-31b-it` | primary |
-| 2 | `mistralai/mistral-nemotron` | fallback |
-| 3 | `meta/llama-3.2-11b-vision-instruct` | last resort |
+| 1 | `qwen/qwen4-35b-a3b` | primary |
+| 2 | `z-ai/glm-5.3-flash` | fallback |
 
 > ⚠️ Free-tier model IDs on NIM **retire without warning**, and a retired model is not always removed from `GET /v1/models` — so a catalogue listing is not proof of service. This app has already outlived two model retirements (`meta/llama-3.1-8b-instruct` and `nvidia/llama-3.1-nemotron-70b-instruct`), and `nvidia/llama3-chatqa-1.5-70b` still lists but answers 404. `scripts/list-models.mjs` lists what the account can see; verify any candidate with a real request before switching.
 

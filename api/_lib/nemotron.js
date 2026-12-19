@@ -1,4 +1,4 @@
-// LLM client for the diary — calls meta/llama-3.2-11b-vision-instruct through
+// LLM client for the diary — calls the models in MODEL_CHAIN through
 // the NVIDIA NIM API (OpenAI-compatible chat completions, streamed).
 //
 // The filename is historical: this module has outlived two model retirements
@@ -20,12 +20,12 @@
 // that stops answering now costs one timeout rather than the whole feature.
 import { dbService } from './db.js';
 
-// The primary model. Verified by real completion requests, not by the
-// catalogue: it streamed in 30+ chunks with a sub-2s first token and honoured
-// the marker contract on every probe. (mistralai/mistral-nemotron is equally
-// compliant but was observed queuing for 17s+ on the free tier, so it sits
-// second in the chain.)
-const NEMOTRON_MODEL = 'google/gemma-4-31b-it';
+// The primary model. Verified 2026-12-19 by real completion requests, not by
+// the catalogue: 52-68 chunks, 0.5-1.7s first token, marker contract honoured
+// on every probe. (z-ai/glm-5.3-flash is equally compliant but up to 5.8s to
+// first token, so it sits second.) The previous chain — gemma-4-31b-it,
+// mistral-nemotron, llama-3.2-11b-vision — all went 410 Gone in Sep-Nov 2026.
+const NEMOTRON_MODEL = 'qwen/qwen4-35b-a3b';
 
 // Tried in order if the primary fails (see the header note — the free tier has
 // retired a model under this app twice). Every entry must stream in many small
@@ -33,8 +33,7 @@ const NEMOTRON_MODEL = 'google/gemma-4-31b-it';
 // obeying the markers degrades to the legacy parse and cannot stream at all.
 const MODEL_CHAIN = [
   NEMOTRON_MODEL,
-  'mistralai/mistral-nemotron',
-  'meta/llama-3.2-11b-vision-instruct'
+  'z-ai/glm-5.3-flash'
 ];
 
 // Total wall-clock budget for all attempts combined. Vercel's function limit is
