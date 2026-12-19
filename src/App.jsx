@@ -4,7 +4,7 @@ import ParchmentSpread from './components/ParchmentSpread';
 import LoginPage from './components/LoginPage';
 import MemoryModal from './components/MemoryModal';
 import ConfirmModal from './components/ConfirmModal';
-import { Brain, Download, Volume2, VolumeX, X } from 'lucide-react';
+import { Brain, Download, Volume2, VolumeX, X, Smartphone } from 'lucide-react';
 import { diaryAudio } from './utils/audio';
 import { exportDiaryMarkdown } from './utils/export';
 import { PERSONA_OPTIONS, DEFAULT_PERSONA } from '../shared/personas.js';
@@ -29,6 +29,29 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [persona, setPersona] = useState(DEFAULT_PERSONA);
   const [showMemories, setShowMemories] = useState(false);
+  // Browser's install offer (Chrome/Edge/Android); null when not installable
+  // or already installed. Chrome may also show its own banner.
+  const [installPrompt, setInstallPrompt] = useState(null);
+  // iPhone/iPad Safari has no install event; show how to do it by hand.
+  const isIosBrowser = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone;
+
+  useEffect(() => {
+    const offer = (e) => setInstallPrompt(e);
+    const done = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', offer);
+    window.addEventListener('appinstalled', done);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', offer);
+      window.removeEventListener('appinstalled', done);
+    };
+  }, []);
+
+  const handleInstall = async () => {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
+
   // Pending confirmation: { title, message, confirmLabel, resolve }.
   const [confirmReq, setConfirmReq] = useState(null);
 
@@ -351,6 +374,17 @@ export default function App() {
                 <span className="settings-item-text">Download diary</span>
                 <span className="settings-item-meta">.md</span>
               </button>
+              {installPrompt && (
+                <button className="settings-item" onClick={handleInstall}>
+                  <Smartphone size={18} aria-hidden="true" />
+                  <span className="settings-item-text">Install Inkbound</span>
+                </button>
+              )}
+              {isIosBrowser && (
+                <p className="settings-note settings-install-hint">
+                  <Smartphone size={16} aria-hidden="true" /> To install, tap Share, then Add to Home Screen.
+                </p>
+              )}
             </div>
 
             <div className="settings-section">
