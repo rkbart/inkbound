@@ -1285,6 +1285,79 @@ body {
   padding: 20px;
 }
 
+.confirm-overlay {
+  z-index: 110; /* above Settings (90) and the memory modal (100) */
+  animation: fadeInParchment 0.15s ease-out;
+}
+
+.confirm-modal {
+  width: 100%;
+  max-width: 400px;
+  background: linear-gradient(135deg, #1e1610 0%, #110b07 100%);
+  border: 1px solid var(--gold-accent);
+  border-radius: 10px;
+  padding: 24px;
+  box-shadow: 0 20px 40px rgba(10, 8, 12, 0.9);
+  color: #e2d8c3;
+  animation: confirmIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes confirmIn {
+  from { transform: translateY(8px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.confirm-title {
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  color: var(--gold-glow);
+  margin-bottom: 10px;
+}
+
+.confirm-message {
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-cancel,
+.confirm-danger {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.confirm-cancel {
+  background: transparent;
+  border: 1px solid rgba(139, 107, 27, 0.5);
+  color: #e2d8c3;
+}
+
+.confirm-cancel:hover { background: rgba(139, 107, 27, 0.15); }
+
+.confirm-danger {
+  background: #7c1d14;
+  border: 1px solid #e0857a;
+  color: #fbe9e4;
+}
+
+.confirm-danger:hover { background: #932419; }
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-overlay,
+  .confirm-modal { animation: none; }
+}
+
 .memory-modal {
   width: 100%;
   max-width: 560px;

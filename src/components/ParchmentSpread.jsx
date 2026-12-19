@@ -14,6 +14,7 @@ export default function ParchmentSpread({
   entries,
   onInteract,
   onDeleteEntry,
+  askConfirm,
   isLoading,
   setShowSettings
 }) {
@@ -223,10 +224,14 @@ export default function ParchmentSpread({
                     <button
                       className="entry-delete"
                       title="Tear out this page"
-                      onClick={() => {
-                        if (window.confirm('Tear this page out? This cannot be undone.')) {
-                          onDeleteEntry(entry.id);
-                        }
+                      aria-label="Tear out this page"
+                      onClick={async () => {
+                        const ok = await askConfirm({
+                          title: 'Tear out this page?',
+                          message: 'This entry and the diary\'s reply will be gone for good. This cannot be undone.',
+                          confirmLabel: 'Tear it out'
+                        });
+                        if (ok) onDeleteEntry(entry.id);
                       }}
                     >
                       <Trash2 size={12} />

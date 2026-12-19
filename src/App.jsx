@@ -3,6 +3,7 @@ import BookCover from './components/BookCover';
 import ParchmentSpread from './components/ParchmentSpread';
 import LoginPage from './components/LoginPage';
 import MemoryModal from './components/MemoryModal';
+import ConfirmModal from './components/ConfirmModal';
 import { Brain, Download, Volume2, VolumeX, X } from 'lucide-react';
 import { diaryAudio } from './utils/audio';
 import { exportDiaryMarkdown } from './utils/export';
@@ -28,6 +29,14 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [persona, setPersona] = useState(DEFAULT_PERSONA);
   const [showMemories, setShowMemories] = useState(false);
+  // Pending confirmation: { title, message, confirmLabel, resolve }.
+  const [confirmReq, setConfirmReq] = useState(null);
+
+  const askConfirm = (opts) => new Promise(resolve => setConfirmReq({ ...opts, resolve }));
+  const closeConfirm = (ok) => {
+    confirmReq?.resolve(ok);
+    setConfirmReq(null);
+  };
   const [audioEnabled, setAudioEnabled] = useState(diaryAudio.enabled);
 
   // Declared here so the handlers below reference it in source order
@@ -55,12 +64,13 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
-      if (showMemories) setShowMemories(false);
+      if (confirmReq) { confirmReq.resolve(false); setConfirmReq(null); }
+      else if (showMemories) setShowMemories(false);
       else if (showSettings) setShowSettings(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showMemories, showSettings]);
+  }, [confirmReq, showMemories, showSettings]);
 
   useEffect(() => {
     if (user) {
@@ -101,7 +111,12 @@ export default function App() {
   };
 
   const handleClearMemory = async () => {
-    if (!window.confirm('Clear every entry and everything the diary knows? This cannot be undone.')) return;
+    const ok = await askConfirm({
+      title: 'Clear the whole diary?',
+      message: 'Every entry and everything the diary knows about you will be erased. This cannot be undone.',
+      confirmLabel: 'Clear everything'
+    });
+    if (!ok) return;
     try {
       await fetchWithTimeout(`${API_BASE}/reset`, {
         method: 'POST',
@@ -292,6 +307,7 @@ export default function App() {
             entries={entries}
             onInteract={handleInteract}
             onDeleteEntry={handleDeleteEntry}
+            askConfirm={askConfirm}
             isLoading={isLoading}
             setShowSettings={setShowSettings}
           />
@@ -365,6 +381,15 @@ export default function App() {
           onClose={() => setShowMemories(false)}
           onDelete={handleDeleteMemory}
           onUpdate={handleUpdateMemory}
+        />
+      )}
+
+      {confirmReq && (
+        <ConfirmModal
+          title={confirmReq.title}
+          message={confirmReq.message}
+          confirmLabel={confirmReq.confirmLabel}
+          onClose={closeConfirm}
         />
       )}
     </>
