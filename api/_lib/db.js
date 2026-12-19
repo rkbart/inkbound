@@ -74,18 +74,24 @@ export const dbService = {
     return toObjects(result);
   },
 
-  async addMessage(role, content, username) {
+  async addMessage(role, content, username, persona = 'tom') {
     await execute(
-      'INSERT INTO conversation (username, role, content) VALUES (?, ?, ?)',
-      [username, role, content]
+      'INSERT INTO conversation (username, role, content, persona) VALUES (?, ?, ?, ?)',
+      [username, role, content, persona]
     );
   },
 
-  async getRecentHistory(username, limit = 10) {
-    const result = await execute(
-      'SELECT role, content FROM conversation WHERE username = ? ORDER BY id DESC LIMIT ?',
-      [username, limit]
-    );
+  // With a persona, only that persona's exchanges; without, all of them.
+  async getRecentHistory(username, limit = 10, persona = null) {
+    const result = persona
+      ? await execute(
+        'SELECT role, content FROM conversation WHERE username = ? AND persona = ? ORDER BY id DESC LIMIT ?',
+        [username, persona, limit]
+      )
+      : await execute(
+        'SELECT role, content FROM conversation WHERE username = ? ORDER BY id DESC LIMIT ?',
+        [username, limit]
+      );
     return toObjects(result).reverse();
   },
 

@@ -835,14 +835,6 @@ body {
   margin-bottom: 8px;
 }
 
-.settings-row {
-  display: flex;
-  gap: 8px;
-}
-
-.settings-row .form-input { flex: 1; min-width: 0; }
-.settings-row .btn-quill { padding: 10px 16px; }
-
 .settings-footer {
   margin-top: auto;
   display: flex;
@@ -858,6 +850,26 @@ body {
 }
 
 .settings-danger { color: #e0857a; }
+
+.persona-select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 36px;
+  /* Chevron drawn in the gold accent so it reads on leather. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23b8860b' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  min-height: 44px;
+}
+
+.persona-select option {
+  background: #1a120b;
+  color: #e2d8c3;
+}
+
+.persona-blurb {
+  padding: 8px 2px 0;
+}
 .settings-danger:hover:not(:disabled) { background: rgba(224, 133, 122, 0.12); }
 
 /* ----------------------------------------------------

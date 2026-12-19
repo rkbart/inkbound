@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS conversation (
   username TEXT NOT NULL DEFAULT 'anonymous',
   role TEXT NOT NULL,
   content TEXT NOT NULL,
+  persona TEXT NOT NULL DEFAULT 'tom',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -42,3 +43,9 @@ DELETE FROM memories WHERE id NOT IN
 CREATE UNIQUE INDEX IF NOT EXISTS idx_memories_username_key ON memories(username, key);
 CREATE INDEX IF NOT EXISTS idx_entries_username_created ON entries(username, created_at);
 CREATE INDEX IF NOT EXISTS idx_conversation_username_id ON conversation(username, id);
+
+-- Per-persona conversation history (personas share memories, not history).
+-- For databases created before personas; setup-db ignores the
+-- "duplicate column" error on a fresh database.
+ALTER TABLE conversation ADD COLUMN persona TEXT NOT NULL DEFAULT 'tom';
+CREATE INDEX IF NOT EXISTS idx_conversation_username_persona_id ON conversation(username, persona, id);

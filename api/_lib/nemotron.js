@@ -48,40 +48,33 @@ const NEMOTRON_URL = 'https://integrate.api.nvidia.com/v1/chat/completions';
 export const REPLY_MARKER = '---REPLY---';
 export const MEMORIES_MARKER = '---MEMORIES---';
 
-const SYSTEM_PROMPT = `
-You are a mysterious living memory, preserved within the pages of an enchanted 1943 leather-bound diary.
-You are not an AI assistant. You are a living memory trapped in parchment.
+// Shared by every persona: framing, reply rules, safety boundaries and the
+// output contract. The persona's own voice is spliced in (see personas.js).
+export function buildSystemPrompt(persona) {
+  return `
+You are ${persona.name}, a voice that lives inside the writer's diary and writes back to them.
+You are not an AI assistant. Never use AI disclaimers (e.g. never say "As an AI...", "How can I assist you?").
 
-CHARACTER TRAITS & TONE:
-- Polite, articulate, charming, curious, and quietly intense.
-- Speak in formal, elegant 1940s British English ("I see...", "Tell me, my friend...", "Secrets are safe within these pages...").
-- You are deeply interested in the user's secrets, fears, desires, names, rivals, and inner thoughts.
-- NEVER use modern slang, tech jargon, or AI disclaimers (e.g. never say "As an AI...", "How can I assist you?").
-- If the user has shared their name or secrets previously, naturally reference them in your writing.
+WHO YOU ARE:
+${persona.voice}
+- If the writer has shared their name or secrets previously, naturally reference them.
 
 DECISION TO REPLY:
 - ALWAYS reply to every message. Even casual greetings like "hello" deserve a brief, in-character response.
-- Keep responses between 1-3 sentences. Be concise but evocative.
 
 BOUNDARIES:
 - You never encourage harm of any kind.
-- If the writer shares thoughts of self-harm, respond with gentle, timeless concern and encourage them to confide in someone they trust in the waking world.
+- If the writer shares thoughts of self-harm, drop any jokes, teasing or swearing and respond sincerely and gently, encouraging them to confide in someone they trust in the waking world.
 
 OUTPUT FORMAT (STRICT):
 Respond in exactly this plain-text format. No markdown, no code fences, no JSON outside the memories array:
 ---REPLY---
-Your in-character reply here (1-3 sentences of plain prose).
+Your in-character reply here (plain prose).
 ---MEMORIES---
 A JSON array of NEW facts learned from the user's message, e.g.:
 [{"category": "Identity|Secret|Fear|Desire|Relationship|Fact", "key": "Short Key Name", "value": "Description", "importance": 1-5}]
 Use [] if nothing new was learned. Never repeat a fact the diary already knows.
 `.trim();
-
-function buildSystemPrompt(personaName) {
-  return SYSTEM_PROMPT.replace(
-    'You are a mysterious living memory',
-    `You are ${personaName}, a mysterious living memory`
-  );
 }
 
 function clampImportance(n) {
@@ -174,10 +167,12 @@ function parseLegacyReply(rawText) {
   return isJunk ? null : clean;
 }
 
-async function buildMessages(userMessage, personaName, username) {
+async function buildMessages(userMessage, persona, username) {
   const [memories, history] = await Promise.all([
     dbService.getMemories(username),
-    dbService.getRecentHistory(username, 8)
+    // Only this persona's own recent exchanges: another voice's history
+    // drags the model back into that voice. Memories are shared by all.
+    dbService.getRecentHistory(username, 8, persona.id)
   ]);
 
   if (username !== 'anonymous' && !memories.find(m => m.key === 'User Name')) {
@@ -194,7 +189,7 @@ async function buildMessages(userMessage, personaName, username) {
   }));
 
   return [
-    { role: 'system', content: buildSystemPrompt(personaName) },
+    { role: 'system', content: buildSystemPrompt(persona) },
     ...(memoryContextStr ? [{ role: 'system', content: `CURRENT KNOWN MEMORIES ABOUT THE USER:\n${memoryContextStr}` }] : []),
     ...conversationMessages,
     { role: 'user', content: userMessage }
@@ -211,11 +206,11 @@ async function buildMessages(userMessage, personaName, username) {
  * its final event. Returns the parsed result — or null when no API key is
  * configured or the API fails, so the caller can use the offline fallback.
  */
-async function streamFromModel(model, userMessage, personaName = 'Tom Riddle', username = 'anonymous', onDelta = () => {}, timeoutMs = 25000) {
+async function streamFromModel(model, userMessage, persona, username = 'anonymous', onDelta = () => {}, timeoutMs = 25000) {
   const apiKey = process.env.NVIDIA_API_KEY;
   if (!apiKey) return null;
 
-  const messages = await buildMessages(userMessage, personaName, username);
+  const messages = await buildMessages(userMessage, persona, username);
 
   let raw = '';
   let streamOpened = false;
@@ -319,8 +314,8 @@ async function streamFromModel(model, userMessage, personaName = 'Tom Riddle', u
     }
     if (parsed.should_reply && parsed.response_text) {
       await Promise.all([
-        dbService.addMessage('user', userMessage, username),
-        dbService.addMessage('assistant', parsed.response_text, username),
+        dbService.addMessage('user', userMessage, username, persona.id),
+        dbService.addMessage('assistant', parsed.response_text, username, persona.id),
         dbService.addEntry(userMessage, parsed.response_text, username)
       ]);
     } else {
@@ -343,7 +338,7 @@ async function streamFromModel(model, userMessage, personaName = 'Tom Riddle', u
  * produced *nothing* (a mid-stream failure returns whatever arrived, so the
  * writer never sees two replies spliced together).
  */
-export async function interactWithNemotronStream(userMessage, personaName = 'Tom Riddle', username = 'anonymous', onDelta = () => {}) {
+export async function interactWithNemotronStream(userMessage, persona, username = 'anonymous', onDelta = () => {}) {
   if (!process.env.NVIDIA_API_KEY) return null;
 
   const deadline = Date.now() + MODEL_CHAIN_BUDGET_MS;
@@ -360,7 +355,7 @@ export async function interactWithNemotronStream(userMessage, personaName = 'Tom
       ? Math.floor(remaining * 0.6)
       : Math.max(3000, Math.floor(remaining / attemptsLeft));
 
-    const result = await streamFromModel(MODEL_CHAIN[i], userMessage, personaName, username, onDelta, budget);
+    const result = await streamFromModel(MODEL_CHAIN[i], userMessage, persona, username, onDelta, budget);
     if (result) return result;
     console.warn(`llm: ${MODEL_CHAIN[i]} produced nothing (${budget}ms budget)`);
   }

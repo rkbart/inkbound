@@ -18,6 +18,7 @@
 - **Magic Ink Dissolve & Bleed Animation**: User input smoothly fades into parchment fibers before the diary's handwriting resurfaces character-by-character.
 - **Memory Extraction & Personalization**: Automatically detects the user's name, secrets, fears, desires, and relationships, then surfaces what it learned with a toast so personalization is never invisible.
 - **Procedural Web Audio Synthesizer**: Zero-asset audio engine using the Web Audio API to generate realistic pen scratches, paper flip rustles, magic ink dissolve shimmers, and deep ambient atmospheric drones.
+- **Personas**: Choose who writes back in Settings: Tom (default, 1940s gentleman), Bex (foul-mouthed best friend), Nan, The Inspector, Wren (poet), Theo (boyfriend) or Mira (girlfriend). They all share what the diary knows about you.
 - **Name-Based Identity**: Simply type your name to access your diary. Each user gets their own persistent entries and persona, stored via localStorage.
 - **Offline Fallback**: Works without an API key using a built-in branching conversation tree system with ~250 curated responses.
 

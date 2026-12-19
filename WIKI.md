@@ -160,7 +160,7 @@ inkbound/
 2. `App` runs a `useEffect` that checks `localStorage['inkbound_user']`. Nothing there → renders `<LoginPage />`.
 3. User types a name → `LoginPage` saves `{ username, createdAt }` to localStorage and calls `onLogin(user)`.
 4. `App.handleLogin`: sets `user`, opens the book, plays a **page-flip sound**, starts the **ambient drone**.
-5. Two `useEffect`s fire: one loads the user's persona name (`inkbound_persona_<username>`), one fetches entries + memories from the API.
+5. Two `useEffect`s fire: one loads the user's chosen persona id (`inkbound_persona_<username>`; unknown or legacy free-text values fall back to `tom`), one fetches entries + memories from the API.
 6. `<BookCover />` shows; clicking it opens `<ParchmentSpread />`.
 
 ### B. Writing an entry (the core loop)
@@ -171,7 +171,7 @@ inkbound/
    - Sets `isSinking=true` → the `.ink-sinking` CSS class fades, blurs, sepia-tints and lowers the text slightly over **1.4 s** (one ease-in-out curve; every keyframe uses the same `filter` list so the browser can blend them).
    - Plays the **ink sink** sound (a sine sweep dropping 320 Hz → 80 Hz).
    - After `SINK_MS` (1.4 s, kept equal to the CSS duration; 0 with reduced motion): clears input, switches to the response view, shows **skeleton loaders**.
-4. Calls `onInteract(currentMessage, onChunk)` → `App.handleInteract` → `POST /api/interact` with `{ content, personaName, username }`.
+4. Calls `onInteract(currentMessage, onChunk)` → `App.handleInteract` → `POST /api/interact` with `{ content, persona, username }`.
 5. **On the server** (see §7 for detail): the orchestrator streams the reply from the LLM (walking a chain of models), or uses the fallback engine if no model answers. Either way it saves the entry, conversation turn, and any extracted memories to Turso, then emits a final `done` event.
 6. Back in the browser, `readInteractionStream` parses the response as **NDJSON**, a line-delimited stream of small JSON events:
    - `{"t":"chunk","v":"..."}` — a few words of the reply, forwarded to `onChunk` the instant they arrive;
@@ -189,7 +189,7 @@ inkbound/
 - **Settings** (the gear) is the single menu: *What the diary knows*, ambient sound, download, the diary's name, log out, and clear-all (asks for confirmation). Escape closes it. Overlays render outside `.book-wrapper`, whose `perspective` would otherwise trap `position: fixed`.
 - *What the diary knows* opens `MemoryModal` — *"What the Diary Knows"*. This is where the personalization becomes legible: each row shows `[Category] Key: value`, and can be **rewritten** (fix a misheard name → Enter/blur saves, Escape cancels) or **obliterated** individually. Both operations are optimistic: the UI updates first, then re-fetches so it settles to the server's truth.
 - *Download diary* exports the whole diary as Markdown (client-side blob, no server round-trip).
-- Settings panel (rendered in `App.jsx`): change the **persona name** (renames the diary character, persisted per-user in localStorage), **clear memory** (`POST /api/reset` — deletes entries/conversation and all non-`Persona` memories for that user; a username is required, so no blanket wipe is possible), or **log out**.
+- **Personas** (`shared/personas.js`): Tom (default), Bex (swears), Nan, The Inspector, Wren, Theo (boyfriend), Mira (girlfriend). Each has a fixed name, a one-line blurb shown under the Settings dropdown, a `voice` spliced into the shared system prompt, and offline fallback lines (Tom uses the full themed engine instead). The client sends only the id; `getPersona` maps unknown ids, including prototype keys like `constructor`, to Tom. Personas share memories but not conversation history (`conversation.persona`), so a new voice knows the facts about you without drifting into the previous voice. Bex needed an explicit "at least one swear word per reply" plus an example line before `qwen4` actually swore.
 - Graceful degradation everywhere: if the backend is unreachable, fetches fail silently (`console.warn`) and the diary still works with a local fallback reply. Every fetch also carries an abort timeout (25 s; 40 s for `/api/interact`, which streams) so a hung request can never leave the UI spinning forever.
 
 ---
@@ -209,7 +209,7 @@ inkbound/
 | `entries` | Array of `{ id, content, response, created_at }` from `/api/entries` |
 | `memories` | Extracted memory bank from `/api/memories` — feeds `MemoryModal` |
 | `isLoading` | True while `/api/interact` is in flight |
-| `personaName` | The diary character's name (default `'Tom'`) |
+| `persona` | Id of the voice that writes back (default `'tom'`; see `shared/personas.js`) |
 | `showSettings` | Settings modal visibility |
 
 Key functions:
@@ -219,7 +219,7 @@ Key functions:
 - `handleInteract(content, onChunk)` — POSTs to `/api/interact`, hands the response to `readInteractionStream`, refreshes entries + memories after the `done` event, and returns the payload to `ParchmentSpread`. On failure it builds a **local fallback reply** and appends a synthetic entry so the UI keeps working.
 - `readInteractionStream(res, onChunk)` — the NDJSON reader: falls back to `res.json()` when the server didn't stream, otherwise reads `res.body.getReader()`, decodes chunks with a `TextDecoder`, buffers, and splits on newlines (a chunk can straddle two reads — this buffering is the part beginners most often get wrong).
 - `handleDeleteMemory(id)` / `handleUpdateMemory(id, value)` / `handleDeleteEntry(id)` — optimistic mutations: update state, fire the request, then re-fetch.
-- `handleSavePersona`, `handleClearMemory`, `handleLogout` — settings actions.
+- `handleChoosePersona`, `handleClearMemory`, `handleLogout` — settings actions.
 
 > 💡 Learning point: notice `App` does **no rendering** of the book internals — it composes child components and passes callbacks down. This one-way data flow (state up top, events bubble up via callbacks) is the canonical React pattern for small apps.
 
@@ -334,7 +334,7 @@ The handlers themselves are deliberately dumb: validate input → enforce the ra
 
 | Endpoint | Method | Body / Query | Returns |
 |---|---|---|---|
-| `/api/interact` | POST | `{ content, personaName?, username? }` — content capped at 4000 chars (over → 400) | **NDJSON stream**: `{"t":"chunk","v":"…"}` events, then `{"t":"done", should_reply, response_text, extracted_memories[]}` — or **429 + `Retry-After`** when a writer outpaces `RATE_LIMIT_PER_MINUTE` |
+| `/api/interact` | POST | `{ content, persona?, username? }` (persona is an id; unknown ids become `tom`) — content capped at 4000 chars (over → 400) | **NDJSON stream**: `{"t":"chunk","v":"…"}` events, then `{"t":"done", should_reply, response_text, extracted_memories[]}` — or **429 + `Retry-After`** when a writer outpaces `RATE_LIMIT_PER_MINUTE` |
 | `/api/entries` | GET | `?username=` | `[{ id, username, content, response, mood, created_at }]` (oldest first) |
 | `/api/entries` | DELETE | `{ id, username }` (both required → else 400) | `{ success: true, deleted }` — scoped to the username |
 | `/api/memories` | GET | `?username=` | `[{ id, category, key, value, importance, last_seen }]` (importance desc) |
@@ -348,14 +348,14 @@ The handlers themselves are deliberately dumb: validate input → enforce the ra
 
 > The filename is historical. It currently calls **`qwen/qwen4-35b-a3b`** through `https://integrate.api.nvidia.com/v1/chat/completions` (an OpenAI-compatible endpoint) — and falls back to **`z-ai/glm-5.3-flash`**. See *Model selection* below: two earlier choices were retired out from under this app.
 
-`interactWithNemotronStream(userMessage, personaName, username, onDelta)`:
+`interactWithNemotronStream(userMessage, persona, username, onDelta)` (persona is the object from `getPersona`):
 
 1. **No API key? Return `null` immediately** — that's the signal for `diary.js` to use the fallback engine.
 2. Fetch the user's **memories** and last **8 conversation messages** from the DB (in parallel).
 3. Auto-store the username as an `Identity / User Name` memory (importance 5) if not present.
 4. Build the message array for the LLM:
    ```
-   [system]  SYSTEM_PROMPT (persona injected: "You are {personaName}, a mysterious living memory…")
+   [system]  buildSystemPrompt(persona): shared rules + that persona's voice
    [system]  "CURRENT KNOWN MEMORIES ABOUT THE USER:\n• [Category] Key: value …"
    [...assistant/user history…]
    [user]    the new entry

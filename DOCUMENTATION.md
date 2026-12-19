@@ -46,7 +46,7 @@ sequenceDiagram
     User->>App: Writes ink entry & presses Enter
     App->>Audio: Play Pen Scratch & Ink Sink Shimmer Sound
     App->>App: Trigger CSS Ink Dissolve Animation (1.8s)
-    App->>API: POST /api/interact { content, personaName, username }
+    App->>API: POST /api/interact { content, persona, username }
     API->>DB: Fetch memories & conversation history
     alt a model answers
         API->>Nemotron: Send prompt with persona, memories, history
@@ -298,7 +298,7 @@ function toObjects(result) {
 ```json
 {
   "content": "string (required, max 4000 chars)",
-  "personaName": "string (optional, default: 'Tom Riddle')",
+  "persona": "string (optional persona id: tom|bex|nan|inspector|wren|theo|mira; default 'tom')",
   "username": "string (optional, default: 'anonymous')"
 }
 ```

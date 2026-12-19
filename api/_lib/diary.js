@@ -2,7 +2,8 @@ import { interactWithNemotronStream } from './nemotron.js';
 import { detectThemes } from './themes.js';
 import { dbService } from './db.js';
 import { selectResponsePool } from './brancher.js';
-import { pickResponse, pickSilentResponse } from './picker.js';
+import { pickResponse, pickSilentResponse, personalize } from './picker.js';
+import { getPersona } from '../../shared/personas.js';
 
 // Maximum characters accepted for a single diary entry. Enforced by the
 // Vercel handler, the local dev server, and the frontend textarea.
@@ -10,7 +11,7 @@ export const MAX_CONTENT_LENGTH = 4000;
 
 // Fallback engine (offline / no API key): detect themes, pick a curated
 // response, and persist everything — mirroring what the AI path does.
-async function fallbackResponse(userMessage, personaName, username) {
+async function fallbackResponse(userMessage, persona, username) {
   const [memories, history] = await Promise.all([
     dbService.getMemories(username),
     dbService.getRecentHistory(username, 20)
@@ -39,11 +40,14 @@ async function fallbackResponse(userMessage, personaName, username) {
   const primaryTheme = themes[0] || 'generic';
   const freshMemories = await dbService.getMemories(username);
   const pool = selectResponsePool(primaryTheme, freshMemories, history);
-  const responseText = pickResponse(pool.pool, pool.tier, freshMemories, personaName);
+  // Tom has the full themed engine; the other personas have their own lines.
+  const responseText = persona.fallback
+    ? personalize(persona.fallback[Math.floor(Math.random() * persona.fallback.length)], freshMemories, persona.name)
+    : pickResponse(pool.pool, pool.tier, freshMemories, persona.name);
 
   await Promise.all([
-    dbService.addMessage('user', userMessage, username),
-    dbService.addMessage('assistant', responseText, username),
+    dbService.addMessage('user', userMessage, username, persona.id),
+    dbService.addMessage('assistant', responseText, username, persona.id),
     dbService.addEntry(userMessage, responseText, username)
   ]);
 
@@ -106,15 +110,16 @@ const streamReply = (res, text) => {
  * happens inside either path BEFORE the done event, so the client's
  * post-stream refresh always sees the saved entry.
  */
-export async function streamDiaryInteraction(res, userMessage, personaName = 'Tom Riddle', username = 'anonymous') {
+export async function streamDiaryInteraction(res, userMessage, personaId, username = 'anonymous') {
+  const persona = getPersona(personaId);
   let streamed = false;
-  let result = await interactWithNemotronStream(userMessage, personaName, username, (piece) => {
+  let result = await interactWithNemotronStream(userMessage, persona, username, (piece) => {
     streamed = true;
     writeNdjson(res, { t: 'chunk', v: piece });
   });
 
   if (!result) {
-    result = await fallbackResponse(userMessage, personaName, username);
+    result = await fallbackResponse(userMessage, persona, username);
     if (result.should_reply && result.response_text) {
       streamed = true;
       streamReply(res, result.response_text);

@@ -6,6 +6,7 @@ import MemoryModal from './components/MemoryModal';
 import { Brain, Download, Volume2, VolumeX, X } from 'lucide-react';
 import { diaryAudio } from './utils/audio';
 import { exportDiaryMarkdown } from './utils/export';
+import { PERSONA_OPTIONS, DEFAULT_PERSONA } from '../shared/personas.js';
 
 const API_BASE = '/api';
 
@@ -25,7 +26,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
-  const [personaName, setPersonaName] = useState('Tom');
+  const [persona, setPersona] = useState(DEFAULT_PERSONA);
   const [showMemories, setShowMemories] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(diaryAudio.enabled);
 
@@ -43,8 +44,10 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const storedPersona = localStorage.getItem(`inkbound_persona_${user.username}`);
-      setPersonaName(storedPersona || 'Tom');
+      const stored = localStorage.getItem(`inkbound_persona_${user.username}`);
+      // Older versions stored a free-text name here; anything that isn't a
+      // known persona id falls back to the default.
+      setPersona(PERSONA_OPTIONS.some(p => p.id === stored) ? stored : DEFAULT_PERSONA);
     }
   }, [user]);
 
@@ -78,15 +81,12 @@ export default function App() {
     setUser(null);
     setIsOpen(false);
     setShowSettings(false);
-    setPersonaName('Tom');
+    setPersona(DEFAULT_PERSONA);
   };
 
-  const handleSavePersona = (name) => {
-    const trimmed = name.trim();
-    if (trimmed) {
-      localStorage.setItem(`inkbound_persona_${currentUsername}`, trimmed);
-      setPersonaName(trimmed);
-    }
+  const handleChoosePersona = (id) => {
+    localStorage.setItem(`inkbound_persona_${currentUsername}`, id);
+    setPersona(id);
   };
 
   const toggleAudio = () => {
@@ -242,7 +242,7 @@ export default function App() {
       const res = await fetchWithTimeout(`${API_BASE}/interact`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: userContent, personaName, username: currentUsername })
+        body: JSON.stringify({ content: userContent, persona, username: currentUsername })
       }, 40000);
 
       if (res.ok) {
@@ -328,19 +328,21 @@ export default function App() {
             </div>
 
             <div className="settings-section">
-              <label className="settings-label" htmlFor="persona-name">Diary's name</label>
-              <div className="settings-row">
-                <input
-                  id="persona-name"
-                  type="text"
-                  className="form-input"
-                  value={personaName}
-                  onChange={(e) => setPersonaName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleSavePersona(personaName); }}
-                  placeholder="Tom"
-                />
-                <button className="btn-quill" onClick={() => handleSavePersona(personaName)}>Save</button>
-              </div>
+              <label className="settings-label" htmlFor="persona-select">Who writes back</label>
+              <select
+                id="persona-select"
+                className="form-input persona-select"
+                value={persona}
+                onChange={(e) => handleChoosePersona(e.target.value)}
+                aria-describedby="persona-blurb"
+              >
+                {PERSONA_OPTIONS.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+              <p className="settings-note persona-blurb" id="persona-blurb">
+                {PERSONA_OPTIONS.find(p => p.id === persona)?.blurb}
+              </p>
             </div>
 
             <div className="settings-section settings-footer">

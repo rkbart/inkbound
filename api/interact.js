@@ -6,7 +6,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { content, personaName, username } = req.body;
+  const { content, persona, username } = req.body;
 
   if (!content || typeof content !== 'string' || !content.trim()) {
     return res.status(400).json({ error: 'Content is required' });
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    console.log('Interact start:', { content: content.slice(0, 50), personaName, username });
+    console.log('Interact start:', { content: content.slice(0, 50), persona, username });
     // Streams the reply as newline-delimited JSON: "chunk" events while the
     // model writes, then a final "done" event with the extracted memories.
     // If the platform buffers instead of streaming, the client still parses
@@ -39,7 +39,8 @@ export default async function handler(req, res) {
       'X-Accel-Buffering': 'no'
     });
     res.flushHeaders?.();
-    await streamDiaryInteraction(res, content.trim(), personaName || 'Tom Riddle', username || 'anonymous');
+    // Unknown or missing persona ids fall back to Tom inside getPersona.
+    await streamDiaryInteraction(res, content.trim(), persona, username || 'anonymous');
   } catch (err) {
     console.error('Interact error:', err.message, err.stack);
     if (!res.headersSent) {

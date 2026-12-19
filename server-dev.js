@@ -77,7 +77,7 @@ const server = http.createServer(async (req, res) => {
         'Cache-Control': 'no-cache'
       });
       res.flushHeaders?.();
-      await streamDiaryInteraction(res, body.content.trim(), body.personaName || 'Tom Riddle', body.username || 'anonymous');
+      await streamDiaryInteraction(res, body.content.trim(), body.persona, body.username || 'anonymous');
     } else if (path === '/api/entries' && req.method === 'GET') {
       const { dbService } = await import('./api/_lib/db.js');
       const username = url.searchParams.get('username') || 'anonymous';
