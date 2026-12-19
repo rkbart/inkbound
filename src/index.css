@@ -1365,7 +1365,7 @@ body {
   display: flex;
   flex-direction: column;
   background: linear-gradient(135deg, #1e1610 0%, #110b07 100%);
-  border: 2px solid #b8860b;
+  border: 1px solid #b8860b;
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 20px 40px rgba(10, 8, 12, 0.9), 0 0 20px rgba(212, 175, 55, 0.2);
@@ -1416,77 +1416,125 @@ body {
   font-family: var(--font-serif);
 }
 
-.memory-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 6px;
-  border-bottom: 1px dashed rgba(184, 134, 11, 0.2);
+.memory-group + .memory-group {
+  margin-top: 20px;
 }
 
-.memory-row-main {
+.memory-group-title {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--gold-accent);
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(184, 134, 11, 0.25);
+}
+
+.memory-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.memory-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 4px;
+  border-radius: 6px;
+}
+
+.memory-item + .memory-item {
+  border-top: 1px dashed rgba(184, 134, 11, 0.15);
+}
+
+.memory-item-body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+  gap: 3px;
 }
 
-.memory-row-category {
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  color: #b8860b;
-  letter-spacing: 1px;
-}
-
-.memory-row-key {
-  font-size: 0.85rem;
-  color: #d4af37;
+.memory-item-key {
   font-family: var(--font-serif);
+  font-size: 0.85rem;
+  color: var(--hint-on-dark);
 }
 
-.memory-row-value {
-  font-size: 0.95rem;
-  color: #f4ebd9;
+.memory-item-value {
   font-family: var(--font-body);
-  word-break: break-word;
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: #f4ebd9;
+  overflow-wrap: anywhere;
 }
 
-.memory-row-actions {
+.memory-item-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
-.memory-delete {
-  color: #ff6b6b;
+.memory-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--hint-on-dark);
+  cursor: pointer;
+}
+
+.memory-action:hover { background: rgba(139, 107, 27, 0.18); color: var(--gold-glow); }
+.memory-action-delete:hover { color: #e0857a; background: rgba(224, 133, 122, 0.12); }
+
+/* With a mouse, actions stay quiet until the row is hovered or focused;
+   touch screens always show them. */
+@media (hover: hover) and (pointer: fine) {
+  .memory-item-actions { opacity: 0; transition: opacity 0.15s ease; }
+  .memory-item:hover .memory-item-actions,
+  .memory-item:focus-within .memory-item-actions { opacity: 1; }
+  .memory-item:hover { background: rgba(139, 107, 27, 0.07); }
 }
 
 .memory-edit-input {
+  width: 100%;
+  margin-top: 4px;
   background: rgba(212, 175, 55, 0.08);
-  border: 1px solid rgba(184, 134, 11, 0.4);
+  border: 1px solid rgba(184, 134, 11, 0.5);
+  border-radius: 6px;
   color: #f4ebd9;
   font-family: var(--font-body);
-  font-size: 0.95rem;
-  padding: 4px 8px;
-  border-radius: 4px;
-  outline: none;
-  width: 100%;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  padding: 8px 10px;
+  resize: vertical;
 }
 
-.memory-modal-footer {
+.memory-edit-actions {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed rgba(184, 134, 11, 0.3);
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.memory-modal-hint {
-  font-size: 0.75rem;
-  color: var(--hint-on-dark);
-  font-style: italic;
-  font-family: var(--font-serif);
+.memory-edit-actions .btn-quill { min-height: 44px; padding: 8px 18px; font-size: 0.95rem; }
+
+.memory-modal-list { padding-right: 4px; }
+
+/* Phones: the list gets the whole screen. */
+@media (max-width: 480px) {
+  .memory-modal-overlay { padding: 0; }
+  .memory-modal {
+    max-width: none;
+    max-height: none;
+    height: 100dvh;
+    border: none;
+    border-radius: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
 }
+

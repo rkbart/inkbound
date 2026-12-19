@@ -377,7 +377,6 @@ export default function App() {
       {showMemories && (
         <MemoryModal
           memories={memories}
-          username={currentUsername}
           onClose={() => setShowMemories(false)}
           onDelete={handleDeleteMemory}
           onUpdate={handleUpdateMemory}

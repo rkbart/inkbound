@@ -74,6 +74,8 @@ Your in-character reply here (plain prose).
 A JSON array of NEW facts learned from the user's message, e.g.:
 [{"category": "Identity|Secret|Fear|Desire|Relationship|Fact", "key": "Short Key Name", "value": "Description", "importance": 1-5}]
 Use [] if nothing new was learned. Never repeat a fact the diary already knows.
+To update or correct a known fact, reuse its exact Key from CURRENT KNOWN MEMORIES (the text before the colon) instead of inventing a new one. One fact, one Key.
+The writer's own name is always Key "User Name" (category Identity).
 `.trim();
 }
 
@@ -167,6 +169,25 @@ function parseLegacyReply(rawText) {
   return isJunk ? null : clean;
 }
 
+// Labels the model commonly uses for the writer's own name; all of them are
+// stored as the one canonical "User Name".
+const NAME_KEYS = new Set(['name', 'username', 'user name', 'users name', 'writer name', 'writers name', 'my name', 'first name', 'real name', 'their name', 'writer']);
+
+const normKey = (k) => String(k).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Maps a key the model produced onto a key the diary already has, so the
+ * same fact is updated in place instead of saved twice. Matching ignores
+ * case, spacing and punctuation; name variants become "User Name".
+ * Semantic near-duplicates ("Darkness" vs "Fear of the dark") are left to
+ * the prompt, which tells the model to reuse existing keys.
+ */
+export function canonicalizeMemoryKey(key, existingKeys) {
+  const n = normKey(key);
+  if (NAME_KEYS.has(n)) return 'User Name';
+  return existingKeys.find(k => normKey(k) === n) ?? String(key).trim();
+}
+
 async function buildMessages(userMessage, persona, username) {
   const [memories, history] = await Promise.all([
     dbService.getMemories(username),
@@ -188,12 +209,13 @@ async function buildMessages(userMessage, persona, username) {
     content: h.content
   }));
 
-  return [
+  const messages = [
     { role: 'system', content: buildSystemPrompt(persona) },
     ...(memoryContextStr ? [{ role: 'system', content: `CURRENT KNOWN MEMORIES ABOUT THE USER:\n${memoryContextStr}` }] : []),
     ...conversationMessages,
     { role: 'user', content: userMessage }
   ];
+  return { messages, existingKeys: memories.map(m => m.key).concat('User Name') };
 }
 
 /**
@@ -210,7 +232,7 @@ async function streamFromModel(model, userMessage, persona, username = 'anonymou
   const apiKey = process.env.NVIDIA_API_KEY;
   if (!apiKey) return null;
 
-  const messages = await buildMessages(userMessage, persona, username);
+  const { messages, existingKeys } = await buildMessages(userMessage, persona, username);
 
   let raw = '';
   let streamOpened = false;
@@ -308,9 +330,12 @@ async function streamFromModel(model, userMessage, persona, username = 'anonymou
   // stop the reply the user is already watching.
   try {
     if (parsed.extracted_memories.length) {
-      await Promise.allSettled(parsed.extracted_memories.map(m =>
-        dbService.upsertMemory(m.category, m.key, m.value, username, m.importance)
-      ));
+      await Promise.allSettled(parsed.extracted_memories.map(m => {
+        const key = canonicalizeMemoryKey(m.key, existingKeys);
+        return key === 'User Name'
+          ? dbService.upsertMemory('Identity', key, m.value, username, 5)
+          : dbService.upsertMemory(m.category, key, m.value, username, m.importance);
+      }));
     }
     if (parsed.should_reply && parsed.response_text) {
       await Promise.all([
