@@ -95,7 +95,7 @@ function stripFences(text) {
 
 // Defensive parser for the reply/memories sections. Handles models that
 // drift from the format (code fences, embedded JSON, missing markers).
-function parseModelOutput(raw) {
+export function parseModelOutput(raw) {
   let reply = null;
   let memories = [];
 
@@ -105,6 +105,9 @@ function parseModelOutput(raw) {
   if (replyIdx !== -1) {
     const replyEnd = memIdx !== -1 ? memIdx : raw.length;
     reply = raw.slice(replyIdx + REPLY_MARKER.length, replyEnd);
+  } else if (memIdx !== -1) {
+    // qwen4 sometimes drops the opening marker but keeps the closing one.
+    reply = raw.slice(0, memIdx);
   }
 
   if (memIdx !== -1) {
