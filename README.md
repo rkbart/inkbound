@@ -14,7 +14,7 @@
 - **Live Ink Streaming**: The diary's reply is forwarded chunk-by-chunk as the model thinks, and revealed character-by-character at handwriting speed.
 - **Memory Bank You Control**: Browse everything the diary has learned ("What the Diary Knows"), rewrite a misheard detail, or erase a single memory — you are never locked out of your own data.
 - **Diary Export & Tear-Out**: Export the whole diary as Markdown, or tear out individual pages from the ledger.
-- **Toggle Memory Visibility**: Eye icon button to hide or show the parchment memory ledger. Entries auto-scroll to the bottom when new ones appear.
+- **Toggle Entry Visibility**: Eye icon button to hide or show past entries. Everything else (what the diary knows, sound, download, the diary's name) lives in Settings. Entries auto-scroll to the bottom when new ones appear.
 - **Magic Ink Dissolve & Bleed Animation**: User input smoothly fades into parchment fibers before the diary's handwriting resurfaces character-by-character.
 - **Memory Extraction & Personalization**: Automatically detects the user's name, secrets, fears, desires, and relationships, then surfaces what it learned with a toast so personalization is never invisible.
 - **Procedural Web Audio Synthesizer**: Zero-asset audio engine using the Web Audio API to generate realistic pen scratches, paper flip rustles, magic ink dissolve shimmers, and deep ambient atmospheric drones.

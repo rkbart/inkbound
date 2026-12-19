@@ -168,9 +168,9 @@ inkbound/
 1. User types into the parchment textarea (`ParchmentSpread`). Every keystroke plays a **pen scratch** sound.
 2. Submit (Enter, or **double-click** the page — "double tap to let paper absorb your words").
 3. `handleSinkIntoPaper` runs:
-   - Sets `isSinking=true` → the `.ink-sinking` CSS class blurs/fades/shrinks the text over **1.8 s**.
+   - Sets `isSinking=true` → the `.ink-sinking` CSS class fades, blurs, sepia-tints and lowers the text slightly over **1.4 s** (one ease-in-out curve; every keyframe uses the same `filter` list so the browser can blend them).
    - Plays the **ink sink** sound (a sine sweep dropping 320 Hz → 80 Hz).
-   - After the 1.8 s timeout: clears input, switches to the response view, shows **skeleton loaders**.
+   - After `SINK_MS` (1.4 s, kept equal to the CSS duration; 0 with reduced motion): clears input, switches to the response view, shows **skeleton loaders**.
 4. Calls `onInteract(currentMessage, onChunk)` → `App.handleInteract` → `POST /api/interact` with `{ content, personaName, username }`.
 5. **On the server** (see §7 for detail): the orchestrator streams the reply from the LLM (walking a chain of models), or uses the fallback engine if no model answers. Either way it saves the entry, conversation turn, and any extracted memories to Turso, then emits a final `done` event.
 6. Back in the browser, `readInteractionStream` parses the response as **NDJSON**, a line-delimited stream of small JSON events:
@@ -186,8 +186,9 @@ inkbound/
 ### C. Memory, ledger & settings
 
 - The left page shows a paginated **entry ledger** (3 per page, auto-jumps to the last page when new entries arrive). Each entry has a **tear-out** button (hover) — deleting asks for confirmation and is scoped to the username server-side.
-- The **brain button** opens `MemoryModal` — *"What the Diary Knows"*. This is where the personalization becomes legible: each row shows `[Category] Key: value`, and can be **rewritten** (fix a misheard name → Enter/blur saves, Escape cancels) or **obliterated** individually. Both operations are optimistic: the UI updates first, then re-fetches so it settles to the server's truth.
-- The **download button** exports the whole diary as Markdown (client-side blob, no server round-trip).
+- **Settings** (the gear) is the single menu: *What the diary knows*, ambient sound, download, the diary's name, log out, and clear-all (asks for confirmation). Escape closes it. Overlays render outside `.book-wrapper`, whose `perspective` would otherwise trap `position: fixed`.
+- *What the diary knows* opens `MemoryModal` — *"What the Diary Knows"*. This is where the personalization becomes legible: each row shows `[Category] Key: value`, and can be **rewritten** (fix a misheard name → Enter/blur saves, Escape cancels) or **obliterated** individually. Both operations are optimistic: the UI updates first, then re-fetches so it settles to the server's truth.
+- *Download diary* exports the whole diary as Markdown (client-side blob, no server round-trip).
 - Settings panel (rendered in `App.jsx`): change the **persona name** (renames the diary character, persisted per-user in localStorage), **clear memory** (`POST /api/reset` — deletes entries/conversation and all non-`Persona` memories for that user; a username is required, so no blanket wipe is possible), or **log out**.
 - Graceful degradation everywhere: if the backend is unreachable, fetches fail silently (`console.warn`) and the diary still works with a local fallback reply. Every fetch also carries an abort timeout (25 s; 40 s for `/api/interact`, which streams) so a hung request can never leave the UI spinning forever.
 
@@ -251,7 +252,7 @@ Flow of `handleSinkIntoPaper` (the heart of the UX):
 ```
 guard (empty / already sinking / already loading)
 → isSinking=true, play ink-sink sound
-→ setTimeout 1800ms:            [CSS animation plays during this]
+→ setTimeout SINK_MS (1400ms):  [CSS animation plays during this]
     clear input, viewState='response', showSkeleton=true
     t0 = now
     onChunk(piece) → grow activeReply (displayFromStream strips the memories marker)
@@ -495,7 +496,7 @@ Memory categories and their meaning:
 
 7. **Choreographed, not instant.** 1.8 s ink dissolve → API call → minimum 800 ms skeleton floor → 45 ms/char reveal. The minimum-duration pattern (`Math.max(0, 800 − elapsed)`) prevents a fast API from making the loading state flicker. The character reveal *chasing* a growing string (a ref + one interval, rather than restarting per chunk) is the pattern that makes streaming feel like handwriting instead of typing.
 
-8. **Personalization is made visible.** Extracting memories is invisible by default, so the app surfaces it three ways: a "the diary learned N new things about you" toast after an interaction, a browsable memory bank (the Brain button), and a greeting on the cover. Users can edit or delete any memory — transparency plus user control is what makes an ambient-memory feature feel like a feature rather than a black box.
+8. **Personalization is made visible.** Extracting memories is invisible by default, so the app surfaces it three ways: a "the diary learned N new things about you" toast after an interaction, a browsable memory bank (*What the diary knows*, in Settings), and a greeting on the cover. Users can edit or delete any memory — transparency plus user control is what makes an ambient-memory feature feel like a feature rather than a black box.
 
 9. **Procedural audio, no assets.** Synthesizing noise + oscillator sweeps means zero bytes of audio downloaded, infinite variation (random filter frequencies per play), and a great excuse to learn the Web Audio API graph (source → filter → gain → destination).
 

@@ -3,7 +3,14 @@ import { Sparkles } from 'lucide-react';
 
 export default function BookCover({ onOpen, username }) {
   return (
-    <div className="book-cover-closed" onClick={onOpen}>
+    <div
+      className="book-cover-closed"
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      aria-label="Open the diary"
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
+    >
       <div className="leather-texture" />
       
       {/* Corner Brackets */}

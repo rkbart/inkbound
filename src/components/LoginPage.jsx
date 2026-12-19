@@ -47,7 +47,7 @@ export default function LoginPage({ onLogin }) {
             <button className="btn-quill" onClick={() => onLogin(storedUser)}>
               Continue to Diary
             </button>
-            <button className="btn-icon" onClick={handleLogout} style={{ marginTop: '12px', color: '#8c7355' }}>
+            <button className="btn-icon" onClick={handleLogout} style={{ marginTop: '12px', color: 'var(--hint-on-dark)' }}>
               Log Out
             </button>
           </div>

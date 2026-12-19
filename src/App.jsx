@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import BookCover from './components/BookCover';
 import ParchmentSpread from './components/ParchmentSpread';
 import LoginPage from './components/LoginPage';
+import MemoryModal from './components/MemoryModal';
+import { Brain, Download, Volume2, VolumeX, X } from 'lucide-react';
 import { diaryAudio } from './utils/audio';
+import { exportDiaryMarkdown } from './utils/export';
 
 const API_BASE = '/api';
 
@@ -23,6 +26,8 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
   const [personaName, setPersonaName] = useState('Tom');
+  const [showMemories, setShowMemories] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(diaryAudio.enabled);
 
   // Declared here so the handlers below reference it in source order
   // (it was previously declared after them, which worked only because
@@ -42,6 +47,17 @@ export default function App() {
       setPersonaName(storedPersona || 'Tom');
     }
   }, [user]);
+
+  // Escape closes whichever overlay is on top.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (showMemories) setShowMemories(false);
+      else if (showSettings) setShowSettings(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showMemories, showSettings]);
 
   useEffect(() => {
     if (user) {
@@ -73,7 +89,19 @@ export default function App() {
     }
   };
 
+  const toggleAudio = () => {
+    const on = diaryAudio.toggleAudio();
+    setAudioEnabled(on);
+    if (on) diaryAudio.startAmbient(); else diaryAudio.stopAmbient();
+  };
+
+  const openMemories = () => {
+    setShowSettings(false);
+    setShowMemories(true);
+  };
+
   const handleClearMemory = async () => {
+    if (!window.confirm('Clear every entry and everything the diary knows? This cannot be undone.')) return;
     try {
       await fetchWithTimeout(`${API_BASE}/reset`, {
         method: 'POST',
@@ -254,6 +282,7 @@ export default function App() {
   }
 
   return (
+    <>
     <div className="book-wrapper">
       <div className="book-container">
         {!isOpen ? (
@@ -261,69 +290,81 @@ export default function App() {
         ) : (
           <ParchmentSpread
             entries={entries}
-            memories={memories}
-            username={currentUsername}
             onInteract={handleInteract}
             onDeleteEntry={handleDeleteEntry}
-            onDeleteMemory={handleDeleteMemory}
-            onUpdateMemory={handleUpdateMemory}
-            personaName={personaName}
             isLoading={isLoading}
-            showSettings={showSettings}
             setShowSettings={setShowSettings}
           />
         )}
       </div>
+    </div>
 
       {showSettings && (
         <div className="settings-overlay" onClick={() => setShowSettings(false)}>
-          <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
             <div className="settings-header">
-              <h2 className="settings-title">Settings</h2>
-              <button className="btn-icon" onClick={() => setShowSettings(false)}>
-                ×
+              <h2 className="settings-title" id="settings-title">Settings</h2>
+              <button className="settings-close" onClick={() => setShowSettings(false)} aria-label="Close settings" autoFocus>
+                <X size={18} />
               </button>
             </div>
 
-             <div className="settings-section">
-               <label className="settings-label">User</label>
-               <p style={{ fontSize: '0.85rem', color: '#b8860b', fontStyle: 'normal', marginBottom: '4px' }}>
-                 {currentUsername}
-               </p>
-             </div>
-
-             <div className="settings-section">
-               <label className="settings-label">Persona Name</label>
-              <input
-                type="text"
-                className="form-input"
-                value={personaName}
-                onChange={(e) => setPersonaName(e.target.value)}
-                placeholder="Enter persona name"
-              />
-              <button className="btn-quill" style={{ marginTop: '8px' }} onClick={() => handleSavePersona(personaName)}>
-                Save
+            <div className="settings-menu">
+              <button className="settings-item" onClick={openMemories}>
+                <Brain size={18} aria-hidden="true" />
+                <span className="settings-item-text">What the diary knows</span>
+                <span className="settings-item-meta">{memories.length}</span>
               </button>
-            </div>
-
-            <div className="settings-section">
-              <label className="settings-label">Diary Memory</label>
-              <p style={{ fontSize: '0.85rem', color: '#8c7355', fontStyle: 'italic', marginBottom: '8px' }}>
-                This will clear all entries and memories. This cannot be undone.
-              </p>
-              <button className="btn-icon" style={{ color: '#7c0a0a', borderColor: 'rgba(124,10,10,0.4)' }} onClick={handleClearMemory}>
-                Clear Memory
+              <button className="settings-item" onClick={toggleAudio} aria-pressed={audioEnabled}>
+                {audioEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+                <span className="settings-item-text">Ambient sound</span>
+                <span className="settings-item-meta">{audioEnabled ? 'On' : 'Off'}</span>
+              </button>
+              <button className="settings-item" onClick={() => exportDiaryMarkdown(entries, currentUsername)} disabled={entries.length === 0}>
+                <Download size={18} aria-hidden="true" />
+                <span className="settings-item-text">Download diary</span>
+                <span className="settings-item-meta">.md</span>
               </button>
             </div>
 
             <div className="settings-section">
-              <button className="btn-icon" style={{ color: '#8c7355' }} onClick={handleLogout}>
-                Log Out
+              <label className="settings-label" htmlFor="persona-name">Diary's name</label>
+              <div className="settings-row">
+                <input
+                  id="persona-name"
+                  type="text"
+                  className="form-input"
+                  value={personaName}
+                  onChange={(e) => setPersonaName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleSavePersona(personaName); }}
+                  placeholder="Tom"
+                />
+                <button className="btn-quill" onClick={() => handleSavePersona(personaName)}>Save</button>
+              </div>
+            </div>
+
+            <div className="settings-section settings-footer">
+              <p className="settings-note">Writing as {currentUsername}</p>
+              <button className="settings-item" onClick={handleLogout}>
+                <span className="settings-item-text">Log out</span>
+              </button>
+              <button className="settings-item settings-danger" onClick={handleClearMemory}>
+                <span className="settings-item-text">Clear all entries and memories</span>
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+
+      {showMemories && (
+        <MemoryModal
+          memories={memories}
+          username={currentUsername}
+          onClose={() => setShowMemories(false)}
+          onDelete={handleDeleteMemory}
+          onUpdate={handleUpdateMemory}
+        />
+      )}
+    </>
   );
 }

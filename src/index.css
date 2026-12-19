@@ -71,6 +71,9 @@
   --font-body: 'IM Fell English', serif;
   --font-ink: 'Marck Script', cursive;
   --font-serif: 'Playfair Display', serif;
+  /* Muted text, tuned to pass 4.5:1 on each background */
+  --ink-faded: #735c40;      /* on parchment */
+  --hint-on-dark: #a68b6a;   /* on leather */
 }
 
 * {
@@ -160,6 +163,9 @@ body {
   width: 100%;
   height: 100%;
   position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   transform-style: preserve-3d;
   transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -359,31 +365,35 @@ body {
   text-shadow: 0 0 3px var(--ink-shine);
 }
 
-/* Ink Sinking / Dissolving State */
+/* Ink Sinking: the words soak into the fibres. Every keyframe uses the same
+   filter list (blur, sepia) so the browser can blend between them; mixing
+   drop-shadow and blur made the blur snap in. Duration must match SINK_MS in
+   ParchmentSpread.jsx. */
 .ink-sinking {
-  animation: sinkIntoPaper 2.2s forwards cubic-bezier(0.4, 0, 0.2, 1);
+  animation: sinkIntoPaper 1.4s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+  will-change: opacity, filter, transform;
+}
+
+/* Disabled textareas are greyed by the browser; keep the ink its own colour
+   so the sink starts from exactly what the writer saw. */
+.ink-textarea:disabled {
+  color: var(--ink-primary);
+  -webkit-text-fill-color: var(--ink-primary);
+  opacity: 1;
 }
 
 @keyframes sinkIntoPaper {
   0% {
     opacity: 1;
-    filter: drop-shadow(0 0 5px rgba(25, 45, 95, 0.8));
-    transform: scale(1);
-  }
-  40% {
-    opacity: 0.7;
-    filter: blur(1.5px) sepia(0.5);
-    color: #4a3828;
-  }
-  80% {
-    opacity: 0.15;
-    filter: blur(3px);
-    color: #8c7355;
+    filter: blur(0) sepia(0);
+    transform: translateY(0);
+    text-shadow: 0 0 3px var(--ink-shine);
   }
   100% {
     opacity: 0;
-    filter: blur(5px);
-    display: none;
+    filter: blur(2.5px) sepia(1);
+    transform: translateY(5px);
+    text-shadow: 0 0 0 rgba(92, 69, 40, 0);
   }
 }
 
@@ -396,7 +406,7 @@ body {
   flex-direction: column;
   justify-content: space-between;
   padding: 10px 0;
-  animation: fadeInParchment 0.8s ease-in;
+  animation: fadeInParchment 0.6s ease-out;
 }
 
 @keyframes fadeInParchment {
@@ -632,7 +642,7 @@ body {
 .login-subtitle {
   font-family: var(--font-body);
   font-size: 0.9rem;
-  color: #8c7355;
+  color: var(--hint-on-dark);
   font-style: italic;
   margin-top: 6px;
 }
@@ -697,7 +707,7 @@ body {
 .login-toggle {
   margin-top: 18px;
   font-size: 0.85rem;
-  color: #8c7355;
+  color: var(--hint-on-dark);
   font-style: italic;
 }
 
@@ -726,20 +736,27 @@ body {
   display: flex;
   justify-content: flex-end;
   z-index: 90;
+  animation: fadeInParchment 0.2s ease-out;
 }
 
 .settings-panel {
-  width: 320px;
+  width: 340px;
   max-width: 90vw;
   height: 100dvh;
   background: linear-gradient(180deg, #1a120b 0%, #0a080c 100%);
   border-left: 1px solid rgba(139, 107, 27, 0.4);
-  padding: 24px;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
   overflow-y: auto;
   box-shadow: -10px 0 30px rgba(10, 8, 12, 0.5);
   display: flex;
   flex-direction: column;
   gap: 20px;
+  animation: settingsIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes settingsIn {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
 }
 
 .settings-header {
@@ -750,9 +767,59 @@ body {
 
 .settings-title {
   font-family: var(--font-serif);
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   color: var(--gold-glow);
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
+}
+
+.settings-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 1px solid rgba(139, 107, 27, 0.4);
+  border-radius: 6px;
+  color: var(--hint-on-dark);
+  cursor: pointer;
+}
+
+.settings-close:hover { color: var(--gold-glow); }
+
+.settings-menu {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px dashed rgba(139, 107, 27, 0.3);
+  padding-top: 8px;
+}
+
+.settings-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: #e2d8c3;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.settings-item svg { color: var(--gold-accent); flex-shrink: 0; }
+.settings-item:hover:not(:disabled) { background: rgba(139, 107, 27, 0.15); }
+.settings-item:disabled { opacity: 0.45; cursor: default; }
+.settings-item-text { flex: 1; }
+
+.settings-item-meta {
+  font-family: var(--font-serif);
+  font-size: 0.85rem;
+  color: var(--hint-on-dark);
 }
 
 .settings-section {
@@ -761,13 +828,73 @@ body {
 }
 
 .settings-label {
+  display: block;
   font-family: var(--font-serif);
-  font-size: 0.75rem;
-  color: #b8860b;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  margin-bottom: 6px;
+  font-size: 0.9rem;
+  color: var(--gold-accent);
+  margin-bottom: 8px;
 }
+
+.settings-row {
+  display: flex;
+  gap: 8px;
+}
+
+.settings-row .form-input { flex: 1; min-width: 0; }
+.settings-row .btn-quill { padding: 10px 16px; }
+
+.settings-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-note {
+  font-size: 0.9rem;
+  color: var(--hint-on-dark);
+  font-style: italic;
+  padding: 0 12px 4px;
+}
+
+.settings-danger { color: #e0857a; }
+.settings-danger:hover:not(:disabled) { background: rgba(224, 133, 122, 0.12); }
+
+/* ----------------------------------------------------
+   PAGE HEADER ACTIONS & HIDDEN-ENTRIES PROMPT
+   ---------------------------------------------------- */
+.page-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.entries-hidden {
+  margin: 48px auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  background: transparent;
+  border: none;
+  color: var(--ink-faded);
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.entries-hidden span { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(115, 92, 64, 0.4); }
+.entries-hidden:hover { color: var(--ink-primary); }
+
+/* Keyboard focus: visible on parchment and leather alike. */
+:focus-visible {
+  outline: 2px solid var(--gold-accent);
+  outline-offset: 2px;
+}
+
+.ink-textarea:focus-visible { outline: none; }
 
 /* ----------------------------------------------------
    MOBILE TABS (hidden on desktop)
@@ -783,6 +910,11 @@ body {
   .ink-sinking {
     animation: none;
     opacity: 0;
+  }
+
+  .settings-overlay,
+  .settings-panel {
+    animation: none;
   }
 
   .full-page-riddle-container {
@@ -873,13 +1005,19 @@ body {
     background: transparent;
     border: none;
     border-bottom: 2px solid transparent;
-    color: #8c7355;
+    color: var(--hint-on-dark);
     font-family: var(--font-serif);
     font-size: 0.85rem;
     letter-spacing: 1px;
     padding: 10px 8px;
+    min-height: 44px;
     cursor: pointer;
     transition: all 0.2s ease;
+  }
+
+  /* The tab bar already has Settings; don't show it twice. */
+  .header-settings {
+    display: none;
   }
 
   .mobile-tab.active {
@@ -978,8 +1116,8 @@ body {
   }
 
   .settings-panel {
-    width: 280px;
-    padding: 20px;
+    width: min(340px, 90vw);
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   }
 
   .settings-title {
@@ -1033,7 +1171,7 @@ body {
   }
 
   .mobile-tab {
-    font-size: 0.8rem;
+    font-size: 0.85rem;
     padding: 8px 6px;
   }
 
@@ -1100,7 +1238,7 @@ body {
   transition: opacity 0.2s ease;
   background: none;
   border: none;
-  color: #8c7355;
+  color: var(--ink-faded);
   cursor: pointer;
   padding: 4px;
 }
@@ -1187,7 +1325,7 @@ body {
 
 .memory-modal-empty {
   text-align: center;
-  color: #8c7355;
+  color: var(--hint-on-dark);
   padding: 30px 0;
   font-style: italic;
   font-family: var(--font-serif);
@@ -1263,7 +1401,7 @@ body {
 
 .memory-modal-hint {
   font-size: 0.75rem;
-  color: #8c7355;
+  color: var(--hint-on-dark);
   font-style: italic;
   font-family: var(--font-serif);
 }

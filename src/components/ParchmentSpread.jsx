@@ -1,22 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Volume2, VolumeX, Sparkles, Settings, Eye, EyeOff, ChevronLeft, ChevronRight, Brain, Trash2, Download } from 'lucide-react';
+import { Sparkles, Settings, Eye, EyeOff, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import TomRiddleWriter from './TomRiddleWriter';
-import MemoryModal from './MemoryModal';
 import { diaryAudio } from '../utils/audio';
-import { exportDiaryMarkdown } from '../utils/export';
 import { displayFromStream } from '../utils/stream';
+
+// Must match the .ink-sinking animation duration in index.css, so the page
+// turns to the reply exactly as the last of the ink disappears.
+const SINK_MS = 1400;
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export default function ParchmentSpread({
   entries,
-  memories,
-  username,
   onInteract,
   onDeleteEntry,
-  onDeleteMemory,
-  onUpdateMemory,
-  personaName,
   isLoading,
-  showSettings,
   setShowSettings
 }) {
   const [inputText, setInputText] = useState('');
@@ -24,13 +22,11 @@ export default function ParchmentSpread({
   const [activeReply, setActiveReply] = useState(null);
   const [silentMessage, setSilentMessage] = useState(null);
   const [viewState, setViewState] = useState('write');
-  const [audioEnabled, setAudioEnabled] = useState(true);
   const [showEntries, setShowEntries] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [responseViewIndex, setResponseViewIndex] = useState(-1);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [mobileTab, setMobileTab] = useState('write');
-  const [showMemories, setShowMemories] = useState(false);
   const [memoryToast, setMemoryToast] = useState(null);
   const [responseKey, setResponseKey] = useState(0);
   const entriesPerPage = 3;
@@ -145,7 +141,7 @@ export default function ParchmentSpread({
         const n = result.extracted_memories.length;
         setMemoryToast(`The diary learned ${n} new ${n === 1 ? 'thing' : 'things'} about you...`);
       }
-    }, 1800);
+    }, prefersReducedMotion() ? 0 : SINK_MS);
   };
 
   const handleWriteNextEntry = () => {
@@ -156,16 +152,6 @@ export default function ParchmentSpread({
     setTimeout(() => {
       if (textareaRef.current) textareaRef.current.focus();
     }, 100);
-  };
-
-  const toggleAudio = () => {
-    const newState = diaryAudio.toggleAudio();
-    setAudioEnabled(newState);
-    if (newState) {
-      diaryAudio.startAmbient();
-    } else {
-      diaryAudio.stopAmbient();
-    }
   };
 
   useEffect(() => {
@@ -187,7 +173,7 @@ export default function ParchmentSpread({
           className={`mobile-tab ${mobileTab === 'memory' ? 'active' : ''}`}
           onClick={() => setMobileTab('memory')}
         >
-          Memory ({entries.length})
+          Entries ({entries.length})
         </button>
         <button
           className={`mobile-tab ${mobileTab === 'write' ? 'active' : ''}`}
@@ -195,43 +181,35 @@ export default function ParchmentSpread({
         >
           Write
         </button>
-        <button className="btn-icon mobile-tab-settings" onClick={() => setShowSettings(true)} title="Settings">
-          <Settings size={16} />
+        <button className="btn-icon mobile-tab-settings" onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">
+          <Settings size={18} />
         </button>
       </div>
 
       <div className={`page-left ${mobileTab === 'memory' ? 'mobile-active' : ''}`}>
         <div className="page-header">
-          <span className="date-stamp">Parchment Memory ({entries.length})</span>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button className="btn-icon" onClick={() => setShowEntries(!showEntries)} title={showEntries ? 'Hide Memory' : 'Show Memory'}>
+          <span className="date-stamp">Past entries ({entries.length})</span>
+          <div className="page-header-actions">
+            <button className="btn-icon" onClick={() => setShowEntries(!showEntries)} title={showEntries ? 'Hide entries' : 'Show entries'} aria-label={showEntries ? 'Hide entries' : 'Show entries'} aria-pressed={showEntries}>
               {showEntries ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
-            <button className="btn-icon" onClick={() => setShowMemories(true)} title="What the diary knows">
-              <Brain size={18} />
-            </button>
-            <button
-              className="btn-icon"
-              onClick={() => exportDiaryMarkdown(entries, username)}
-              title="Export diary as Markdown"
-              disabled={entries.length === 0}
-              style={entries.length === 0 ? { opacity: 0.4, cursor: 'default' } : undefined}
-            >
-              <Download size={18} />
-            </button>
-            <button className={`btn-icon ${audioEnabled ? 'active' : ''}`} onClick={toggleAudio} title="Toggle Ambient Audio">
-              {audioEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            </button>
-            <button className="btn-icon" onClick={() => setShowSettings(true)} title="Settings">
+            <button className="btn-icon header-settings" onClick={() => setShowSettings(true)} title="Settings" aria-label="Settings">
               <Settings size={18} />
             </button>
           </div>
         </div>
 
+        {!showEntries && entries.length > 0 && (
+          <button className="entries-hidden" onClick={() => setShowEntries(true)}>
+            <EyeOff size={20} aria-hidden="true" />
+            <span>{entries.length} {entries.length === 1 ? 'entry is' : 'entries are'} hidden. Show them</span>
+          </button>
+        )}
+
         {showEntries && (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             {entries.length === 0 && !showSkeleton ? (
-              <div style={{ textAlign: 'center', color: '#8c7355', marginTop: '60px', fontStyle: 'italic' }}>
+              <div style={{ textAlign: 'center', color: 'var(--ink-faded)', marginTop: '60px', fontStyle: 'italic' }}>
                 <Sparkles size={28} color="#b8860b" style={{ marginBottom: '12px' }} />
                 <p>The pages are blank.</p>
                 <p style={{ fontSize: '0.9rem', marginTop: '6px' }}>
@@ -260,7 +238,7 @@ export default function ParchmentSpread({
                         {entry.response}
                       </div>
                     ) : (
-                      <div style={{ fontSize: '0.85rem', color: '#8c7355', fontStyle: 'italic', marginTop: '4px' }}>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--ink-faded)', fontStyle: 'italic', marginTop: '4px' }}>
                         *Ink absorbed in silence*
                       </div>
                     )}
@@ -287,7 +265,7 @@ export default function ParchmentSpread({
                     <ChevronLeft size={16} />
                   </button>
                 ) : <div style={{ width: 28 }} />}
-                <span style={{ fontSize: '0.8rem', color: '#8c7355', fontFamily: 'var(--font-serif)', fontStyle: 'italic' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--ink-faded)', fontFamily: 'var(--font-serif)', fontStyle: 'italic' }}>
                   {pageStart}–{pageEnd} of {entries.length}
                 </span>
                 {currentPage < totalPages - 1 ? (
@@ -322,7 +300,7 @@ export default function ParchmentSpread({
             />
 
             <div className="action-toolbar" style={{ justifyContent: 'center', borderTop: '1px dashed rgba(139,107,27,0.3)', paddingTop: '6px' }}>
-              <span style={{ fontSize: '0.8rem', color: '#8c7355', fontStyle: 'italic' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--ink-faded)', fontStyle: 'italic' }}>
                 Double tap to let paper absorb your words
               </span>
             </div>
@@ -344,7 +322,7 @@ export default function ParchmentSpread({
                   return entry?.response ? (
                     <TomRiddleWriter text={entry.response} resetKey={`h-${entry.id}`} />
                   ) : (
-                    <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', color: '#8c7355', fontSize: '1rem' }}>
+                    <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', color: 'var(--ink-faded)', fontSize: '1rem' }}>
                       *Ink absorbed in silence*
                     </p>
                   );
@@ -352,7 +330,7 @@ export default function ParchmentSpread({
                 return activeReply ? (
                   <TomRiddleWriter text={activeReply} resetKey={responseKey} />
                 ) : silentMessage ? (
-                  <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', color: '#8c7355', fontSize: '1rem' }}>
+                  <p style={{ fontFamily: 'var(--font-serif)', fontStyle: 'italic', color: 'var(--ink-faded)', fontSize: '1rem' }}>
                     {silentMessage}
                   </p>
                 ) : (
@@ -365,7 +343,7 @@ export default function ParchmentSpread({
 
             <div className="action-toolbar" style={{ justifyContent: 'center', borderTop: '1px dashed rgba(139,107,27,0.3)', paddingTop: '6px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '0.8rem', color: '#8c7355', fontStyle: 'italic' }}>
+                <span style={{ fontSize: '0.8rem', color: 'var(--ink-faded)', fontStyle: 'italic' }}>
                   {responseViewIndex >= 0 ? `Entry ${responseViewIndex + 1} of ${entries.length}` : 'Double tap to write next entry'}
                 </span>
                 {hasNewerResponses && (
@@ -385,15 +363,6 @@ export default function ParchmentSpread({
           </div>
         )}
 
-        {showMemories && (
-          <MemoryModal
-            memories={memories}
-            username={username}
-            onClose={() => setShowMemories(false)}
-            onDelete={onDeleteMemory}
-            onUpdate={onUpdateMemory}
-          />
-        )}
       </div>
     </div>
   );
