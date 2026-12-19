@@ -1417,17 +1417,108 @@ body {
 }
 
 .memory-group + .memory-group {
-  margin-top: 20px;
+  margin-top: 6px;
 }
 
 .memory-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 4px;
+  list-style: none;
+  cursor: pointer;
   font-family: var(--font-serif);
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 600;
   color: var(--gold-accent);
-  padding-bottom: 6px;
-  margin-bottom: 2px;
   border-bottom: 1px solid rgba(184, 134, 11, 0.25);
+  border-radius: 4px 4px 0 0;
+  user-select: none;
+}
+
+.memory-group-title::-webkit-details-marker { display: none; }
+.memory-group-title:hover { color: var(--gold-glow); }
+
+.memory-group-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.memory-group[open] > .memory-group-title .memory-group-chevron { transform: rotate(90deg); }
+
+.memory-group-count {
+  margin-left: auto;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(184, 134, 11, 0.15);
+  color: var(--hint-on-dark);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: center;
+}
+
+.memory-show-all {
+  display: block;
+  min-height: 40px;
+  margin: 2px 0 4px 4px;
+  padding: 6px 0;
+  background: none;
+  border: none;
+  color: var(--gold-accent);
+  font-family: var(--font-serif);
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.memory-show-all:hover { color: var(--gold-glow); }
+
+.memory-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  min-height: 44px;
+  background: rgba(20, 15, 10, 0.6);
+  border: 1px solid rgba(139, 107, 27, 0.35);
+  border-radius: 6px;
+  color: var(--hint-on-dark);
+}
+
+.memory-search:focus-within { border-color: var(--gold-accent); }
+
+.memory-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #e2d8c3;
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+.memory-search input::-webkit-search-cancel-button {
+  cursor: pointer;
+  /* Tint the browser's blue clear button toward the gold accent. */
+  filter: sepia(1) saturate(4) hue-rotate(-12deg) brightness(0.9);
+}
+
+/* Large diaries keep a steady height so searching doesn't make the dialog jump. */
+.memory-modal.large { height: min(640px, 85vh); }
+
+.memory-search-count {
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-group-chevron { transition: none; }
 }
 
 .memory-group-list {
@@ -1528,7 +1619,8 @@ body {
 /* Phones: the list gets the whole screen. */
 @media (max-width: 480px) {
   .memory-modal-overlay { padding: 0; }
-  .memory-modal {
+  .memory-modal,
+  .memory-modal.large {
     max-width: none;
     max-height: none;
     height: 100dvh;

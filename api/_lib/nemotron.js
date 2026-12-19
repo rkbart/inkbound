@@ -188,6 +188,22 @@ export function canonicalizeMemoryKey(key, existingKeys) {
   return existingKeys.find(k => normKey(k) === n) ?? String(key).trim();
 }
 
+// How many memories go into each prompt. Sending every fact makes every
+// reply slower and pricier as the diary grows, and buries what matters.
+export const MEMORY_CONTEXT_LIMIT = 40;
+
+/**
+ * The "known memories" block for the prompt: the top facts only (input is
+ * already sorted by importance, then most recently seen), always including
+ * the writer's name. Everything stays stored; this only limits what is sent.
+ */
+export function buildMemoryContext(memories, limit = MEMORY_CONTEXT_LIMIT) {
+  const top = memories.slice(0, limit);
+  const name = memories.find(m => m.key === 'User Name');
+  if (name && !top.includes(name)) top.splice(limit - 1, 1, name);
+  return top.map(m => `\u2022 [${m.category}] ${m.key}: ${m.value}`).join('\n');
+}
+
 async function buildMessages(userMessage, persona, username) {
   const [memories, history] = await Promise.all([
     dbService.getMemories(username),
@@ -200,9 +216,7 @@ async function buildMessages(userMessage, persona, username) {
     await dbService.upsertMemory('Identity', 'User Name', username, username, 5);
   }
 
-  const memoryContextStr = memories
-    .map(m => `\u2022 [${m.category}] ${m.key}: ${m.value}`)
-    .join('\n');
+  const memoryContextStr = buildMemoryContext(memories);
 
   const conversationMessages = history.map(h => ({
     role: h.role === 'user' ? 'user' : 'assistant',

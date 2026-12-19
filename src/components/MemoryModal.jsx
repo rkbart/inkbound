@@ -1,31 +1,27 @@
 import React, { useState } from 'react';
-import { X, Brain, Trash2, Pencil } from 'lucide-react';
+import { X, Brain, Trash2, Pencil, Search, ChevronRight } from 'lucide-react';
+import { groupMemories, SEARCH_FROM, COLLAPSE_FROM, GROUP_PREVIEW } from '../utils/memoryGroups';
 
 // "What the diary knows": the facts extracted from the writer's entries,
 // grouped by category. Each can be rewritten or removed; App performs the
-// operations via onUpdate/onDelete.
-
-// Display order and plain-language headings for the categories the model
-// uses. Anything else lands in "Other things".
-const GROUPS = [
-  ['Identity', 'Who you are'],
-  ['Relationship', 'People in your life'],
-  ['Desire', 'Hopes and wants'],
-  ['Fear', 'Fears'],
-  ['Secret', 'Secrets'],
-  ['Fact', 'Other things']
-];
-const KNOWN = new Set(GROUPS.map(([c]) => c));
+// operations via onUpdate/onDelete. Large diaries get collapsible groups,
+// a search box and per-group "Show all" (thresholds in memoryGroups.js).
 
 export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
   const [editingId, setEditingId] = useState(null);
   const [editValue, setEditValue] = useState('');
+  const [query, setQuery] = useState('');
+  // Per-group open/expanded choices the writer made; unset groups use the default.
+  const [open, setOpen] = useState({});
+  const [showAll, setShowAll] = useState({});
 
-  // The system "Persona" row is not something the diary learned about you.
-  const visible = memories.filter(m => m.category !== 'Persona');
-  const groups = GROUPS
-    .map(([cat, label]) => [label, visible.filter(m => (KNOWN.has(m.category) ? m.category : 'Fact') === cat)])
-    .filter(([, items]) => items.length > 0);
+  const allGroups = groupMemories(memories);
+  const total = allGroups.reduce((n, g) => n + g.items.length, 0);
+  const searching = query.trim() !== '';
+  const groups = searching ? groupMemories(memories, query) : allGroups;
+  const shown = groups.reduce((n, g) => n + g.items.length, 0);
+  // Small diaries show everything; large ones open only the first group.
+  const isOpen = (g, i) => searching || (open[g.category] ?? (total < COLLAPSE_FROM || i === 0));
 
   const startEdit = (mem) => {
     setEditingId(mem.id);
@@ -40,7 +36,7 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
 
   return (
     <div className="memory-modal-overlay" onClick={onClose}>
-      <div className="memory-modal" role="dialog" aria-modal="true" aria-labelledby="memory-title" onClick={(e) => e.stopPropagation()}>
+      <div className={`memory-modal ${total >= SEARCH_FROM ? 'large' : ''}`} role="dialog" aria-modal="true" aria-labelledby="memory-title" onClick={(e) => e.stopPropagation()}>
         <div className="memory-modal-header">
           <div className="memory-modal-title">
             <Brain size={20} aria-hidden="true" />
@@ -52,20 +48,52 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
         </div>
 
         <p className="memory-modal-subtitle">
-          {visible.length === 0
+          {total === 0
             ? 'Nothing yet.'
-            : `${visible.length} ${visible.length === 1 ? 'thing' : 'things'} learned from your entries. Every reply draws on these, so fix or remove anything that's wrong.`}
+            : `${total} ${total === 1 ? 'thing' : 'things'} learned from your entries. Every reply draws on these, so fix or remove anything that's wrong.`}
         </p>
 
+        {total >= SEARCH_FROM && (
+          <div className="memory-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }}
+              placeholder="Search what the diary knows"
+              aria-label="Search what the diary knows"
+            />
+            {searching && <span className="memory-search-count" aria-live="polite">{shown} found</span>}
+          </div>
+        )}
+
         <div className="memory-modal-list">
-          {visible.length === 0 ? (
+          {total === 0 ? (
             <p className="memory-modal-empty">
               Write in the diary and what it learns about you will appear here.
             </p>
+          ) : groups.length === 0 ? (
+            <p className="memory-modal-empty">Nothing matches "{query.trim()}".</p>
           ) : (
-            groups.map(([label, items]) => (
-              <section key={label} className="memory-group">
-                <h3 className="memory-group-title">{label}</h3>
+            groups.map((g, i) => {
+              const expanded = searching || showAll[g.category];
+              const items = expanded ? g.items : g.items.slice(0, GROUP_PREVIEW);
+              return (
+              <details
+                key={g.category}
+                className="memory-group"
+                open={isOpen(g, i)}
+                onToggle={(e) => {
+                  const next = e.currentTarget.open;
+                  if (!searching && next !== isOpen(g, i)) setOpen(o => ({ ...o, [g.category]: next }));
+                }}
+              >
+                <summary className="memory-group-title">
+                  <ChevronRight size={16} className="memory-group-chevron" aria-hidden="true" />
+                  <span>{g.label}</span>
+                  <span className="memory-group-count">{g.items.length}</span>
+                </summary>
                 <ul className="memory-group-list">
                   {items.map((mem) => (
                     <li key={mem.id || mem.key} className={`memory-item ${editingId === mem.id ? 'editing' : ''}`}>
@@ -108,8 +136,14 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
                     </li>
                   ))}
                 </ul>
-              </section>
-            ))
+                {!expanded && g.items.length > GROUP_PREVIEW && (
+                  <button className="memory-show-all" onClick={() => setShowAll(s => ({ ...s, [g.category]: true }))}>
+                    Show all {g.items.length}
+                  </button>
+                )}
+              </details>
+              );
+            })
           )}
         </div>
       </div>
