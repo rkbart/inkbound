@@ -117,22 +117,32 @@ export default function App() {
       confirmLabel: 'Clear everything'
     });
     if (!ok) return;
-    try {
-      await fetchWithTimeout(`${API_BASE}/reset`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: currentUsername })
+
+    // Only log out once the server confirms the wipe; otherwise the writer
+    // would believe their data is gone when it isn't.
+    for (;;) {
+      try {
+        const res = await fetchWithTimeout(`${API_BASE}/reset`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: currentUsername })
+        });
+        if (res.ok) break;
+      } catch (err) {
+        console.warn('Reset error:', err);
+      }
+      const retry = await askConfirm({
+        title: "Couldn't clear the diary",
+        message: 'Nothing was erased. Check your connection and try again.',
+        confirmLabel: 'Try again'
       });
-      setEntries([]);
-      setMemories([]);
-      setShowSettings(false);
-      diaryAudio.playInkSink();
-    } catch (err) {
-      console.warn('Reset error:', err);
-      setEntries([]);
-      setMemories([]);
-      setShowSettings(false);
+      if (!retry) return;
     }
+
+    diaryAudio.playInkSink();
+    setEntries([]);
+    setMemories([]);
+    handleLogout();
   };
 
   const fetchEntries = async () => {
