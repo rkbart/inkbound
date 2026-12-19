@@ -15,13 +15,59 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
   const [open, setOpen] = useState({});
   const [showAll, setShowAll] = useState({});
 
+  // The name gets its own line at the top; groups hold everything else.
+  const nameMem = memories.find(m => m.key === 'User Name');
   const allGroups = groupMemories(memories);
   const total = allGroups.reduce((n, g) => n + g.items.length, 0);
+  const learned = total + (nameMem ? 1 : 0);
   const searching = query.trim() !== '';
   const groups = searching ? groupMemories(memories, query) : allGroups;
   const shown = groups.reduce((n, g) => n + g.items.length, 0);
   // Small diaries show everything; large ones open only the first group.
   const isOpen = (g, i) => searching || (open[g.category] ?? (total < COLLAPSE_FROM || i === 0));
+
+  // One fact row. The name can be rewritten but not forgotten: the server
+  // would re-save the login name on the next entry anyway.
+  const renderItem = (mem, label = mem.key, canForget = true) => (
+    <li key={mem.id || mem.key} className={`memory-item ${editingId === mem.id ? 'editing' : ''}`}>
+      <div className="memory-item-body">
+        <span className="memory-item-key">{label}</span>
+        {editingId === mem.id ? (
+          <>
+            <textarea
+              className="memory-edit-input"
+              value={editValue}
+              rows={2}
+              autoFocus
+              aria-label={`Rewrite ${label}`}
+              onChange={(e) => setEditValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(mem); }
+                // Cancel the edit only; don't let App's Escape close the dialog.
+                if (e.key === 'Escape') { e.stopPropagation(); setEditingId(null); }
+              }}
+            />
+            <div className="memory-edit-actions">
+              <button className="confirm-cancel" onClick={() => setEditingId(null)}>Cancel</button>
+              <button className="btn-quill" onClick={() => saveEdit(mem)}>Save</button>
+            </div>
+          </>
+        ) : (
+          <span className="memory-item-value">{mem.value}</span>
+        )}
+      </div>
+      {editingId !== mem.id && (
+        <div className="memory-item-actions">
+          <button className="memory-action" aria-label={`Edit ${label}`} title="Edit" onClick={() => startEdit(mem)}>
+            <Pencil size={15} />
+          </button>
+          {canForget && <button className="memory-action memory-action-delete" aria-label={`Forget ${label}`} title="Forget" onClick={() => onDelete(mem.id)}>
+            <Trash2 size={15} />
+          </button>}
+        </div>
+      )}
+    </li>
+  );
 
   const startEdit = (mem) => {
     setEditingId(mem.id);
@@ -48,10 +94,16 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
         </div>
 
         <p className="memory-modal-subtitle">
-          {total === 0
+          {learned === 0
             ? 'Nothing yet.'
-            : `${total} ${total === 1 ? 'thing' : 'things'} learned from your entries. Every reply draws on these, so fix or remove anything that's wrong.`}
+            : `${learned} ${learned === 1 ? 'thing' : 'things'} learned from your entries. Every reply draws on these, so fix or remove anything that's wrong.`}
         </p>
+
+        {nameMem && (
+          <ul className="memory-group-list memory-name">
+            {renderItem(nameMem, 'Your name', false)}
+          </ul>
+        )}
 
         {total >= SEARCH_FROM && (
           <div className="memory-search">
@@ -71,7 +123,7 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
         <div className="memory-modal-list">
           {total === 0 ? (
             <p className="memory-modal-empty">
-              Write in the diary and what it learns about you will appear here.
+              {nameMem ? 'That\'s all so far. ' : ''}Write in the diary and what it learns about you will appear here.
             </p>
           ) : groups.length === 0 ? (
             <p className="memory-modal-empty">Nothing matches "{query.trim()}".</p>
@@ -95,46 +147,7 @@ export default function MemoryModal({ memories, onClose, onDelete, onUpdate }) {
                   <span className="memory-group-count">{g.items.length}</span>
                 </summary>
                 <ul className="memory-group-list">
-                  {items.map((mem) => (
-                    <li key={mem.id || mem.key} className={`memory-item ${editingId === mem.id ? 'editing' : ''}`}>
-                      <div className="memory-item-body">
-                        <span className="memory-item-key">{mem.key === 'User Name' ? 'Your name' : mem.key}</span>
-                        {editingId === mem.id ? (
-                          <>
-                            <textarea
-                              className="memory-edit-input"
-                              value={editValue}
-                              rows={2}
-                              autoFocus
-                              aria-label={`Rewrite ${mem.key}`}
-                              onChange={(e) => setEditValue(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(mem); }
-                                // Cancel the edit only; don't let App's Escape close the dialog.
-                                if (e.key === 'Escape') { e.stopPropagation(); setEditingId(null); }
-                              }}
-                            />
-                            <div className="memory-edit-actions">
-                              <button className="confirm-cancel" onClick={() => setEditingId(null)}>Cancel</button>
-                              <button className="btn-quill" onClick={() => saveEdit(mem)}>Save</button>
-                            </div>
-                          </>
-                        ) : (
-                          <span className="memory-item-value">{mem.value}</span>
-                        )}
-                      </div>
-                      {editingId !== mem.id && (
-                        <div className="memory-item-actions">
-                          <button className="memory-action" aria-label={`Edit ${mem.key}`} title="Edit" onClick={() => startEdit(mem)}>
-                            <Pencil size={15} />
-                          </button>
-                          <button className="memory-action memory-action-delete" aria-label={`Forget ${mem.key}`} title="Forget" onClick={() => onDelete(mem.id)}>
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
+                  {items.map((mem) => renderItem(mem))}
                 </ul>
                 {!expanded && g.items.length > GROUP_PREVIEW && (
                   <button className="memory-show-all" onClick={() => setShowAll(s => ({ ...s, [g.category]: true }))}>

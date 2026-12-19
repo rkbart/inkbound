@@ -73,9 +73,10 @@ Your in-character reply here (plain prose).
 ---MEMORIES---
 A JSON array of NEW facts learned from the user's message, e.g.:
 [{"category": "Identity|Secret|Fear|Desire|Relationship|Fact", "key": "Short Key Name", "value": "Description", "importance": 1-5}]
+Categories: Identity = who they are (age, job, studies, hometown, pronouns, nickname); Relationship = people and pets in their life; Desire = hopes, wants, plans; Fear = fears and worries; Secret = things they're hiding or confessing; Fact = anything else.
 Use [] if nothing new was learned. Never repeat a fact the diary already knows.
 To update or correct a known fact, reuse its exact Key from CURRENT KNOWN MEMORIES (the text before the colon) instead of inventing a new one. One fact, one Key.
-The writer's own name is always Key "User Name" (category Identity).
+The writer's own name is always Key "User Name" (category Identity), and its Value is only the name they want to be called, e.g. "Clare", never a sentence.
 `.trim();
 }
 

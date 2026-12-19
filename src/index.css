@@ -1616,6 +1616,17 @@ body {
 
 .memory-modal-list { padding-right: 4px; }
 
+/* The writer's name: one quiet line above the sections. */
+.memory-name {
+  margin-bottom: 10px;
+  padding: 0 4px;
+  background: rgba(184, 134, 11, 0.08);
+  border: 1px solid rgba(184, 134, 11, 0.25);
+  border-radius: 8px;
+}
+
+.memory-name .memory-item { padding: 8px 4px; }
+
 /* Phones: the list gets the whole screen. */
 @media (max-width: 480px) {
   .memory-modal-overlay { padding: 0; }

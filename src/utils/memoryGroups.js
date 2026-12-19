@@ -22,12 +22,14 @@ export const GROUP_PREVIEW = 5;    // facts shown per group before "Show all"
  * Returns [{ category, label, items }] in display order, empty groups
  * dropped. Items keep their incoming order (the API sorts by importance,
  * then most recently seen). A query keeps facts whose key or value contains
- * it, case-insensitively. The system "Persona" row is never shown.
+ * it, case-insensitively. The system "Persona" row is never shown, and the
+ * writer's name ("User Name") is left out: the dialog shows it on its own line.
  */
 export function groupMemories(memories, query = '') {
   const q = query.trim().toLowerCase();
   const visible = memories.filter(m =>
     m.category !== 'Persona' &&
+    m.key !== 'User Name' &&
     (!q || `${m.key} ${m.value}`.toLowerCase().includes(q))
   );
   return GROUPS

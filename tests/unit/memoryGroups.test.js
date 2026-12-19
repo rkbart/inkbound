@@ -11,9 +11,12 @@ const mems = [
   { key: 'Cat Mochi', value: 'Adopted a cat', category: 'Pets' }
 ];
 
-test('groups in display order, drops Persona, unknown categories go to Other things', () => {
+test('groups in display order, drops Persona and the name, unknown categories go to Other things', () => {
   const g = groupMemories(mems);
-  assert.deepEqual(g.map(x => x.label), ['Who you are', 'People in your life', 'Fears', 'Other things']);
+  // The only Identity fact is the name, which has its own line, so no "Who you are".
+  assert.deepEqual(g.map(x => x.label), ['People in your life', 'Fears', 'Other things']);
+  const withAge = groupMemories([...mems, { key: 'Age', value: '24', category: 'Identity' }]);
+  assert.deepEqual(withAge[0].items.map(m => m.key), ['Age']);
   assert.equal(g.at(-1).items[0].key, 'Cat Mochi');
 });
 
